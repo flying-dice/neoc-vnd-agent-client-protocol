@@ -2,13 +2,13 @@
     "attempt": 1, 
     "jobs": {
         "one NeoC version": "success", 
-        "kit (linux/amd64)": "failure", 
         "kit (linux/arm64)": "failure", 
+        "kit (linux/amd64)": "failure", 
         "spec (aarch64-apple-darwin)": "success", 
         "spec (x86_64-apple-darwin)": "success"
     }, 
-    "commit": "aa09eed9761827c222cb2aab45c6f70ed25759c0", 
-    "run_number": 2, 
+    "commit": "83a02c6c20672a5cdecf600c3437691b9bb50a2c", 
+    "run_number": 3, 
     "platforms": {
         "arm64": {
             "coverage": {
@@ -22,11 +22,12 @@
                 }
             }, 
             "timings": {
-                "turn_large": 17583.541, 
-                "turn_small": 430.8374999999999, 
-                "start_session": 56.197, 
-                "connect_initialize": 95.81150000000001
-            }
+                "turn_large": 13494.596000000001, 
+                "start_session": 43.569, 
+                "turn_small": 312.0165, 
+                "connect_initialize": 56.900499999999994
+            }, 
+            "fingerprint": "5d1b5feedca15a51d9c247d262ad011e73e96a3a5dd62e681f857f94c0329387"
         }, 
         "amd64": {
             "coverage": {
@@ -40,15 +41,16 @@
                 }
             }, 
             "timings": {
-                "turn_large": 11097.727499999999, 
-                "turn_small": 256.653, 
-                "start_session": 37.536, 
-                "connect_initialize": 61.351000000000006
-            }
+                "turn_large": 15362.2355, 
+                "start_session": 47.104499999999994, 
+                "turn_small": 359.719, 
+                "connect_initialize": 69.95849999999999
+            }, 
+            "fingerprint": "9ff9ef937dddf74e9be3388c1a94c7d35200a67281fa93a10d5d59422e234a0e"
         }
     }, 
-    "run_id": 48218143604, 
+    "run_id": 48281920546, 
     "status": "failure", 
-    "runtime": "0.3.0", 
-    "date": "2026-12-09T03:05:07Z"
+    "runtime": "0.3.1", 
+    "date": "2026-12-09T10:31:01Z"
 }
