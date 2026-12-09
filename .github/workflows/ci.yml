@@ -3,7 +3,7 @@
 # in bench/kit.toml (fails over max_ratio, warns over warn_ratio), both coverage gates (100% of src/ lines) and the
 # unit benches; on macOS, the spec against that release's neoc.
 # One NeoC version: this ref and `neoc`, release.yml's and the neoc-module and neoc-module-spec pins in Cargo.toml all
-# name v0.3.2 (the kit refuses a mix); to move to a newer NeoC, change all of them together.
+# name v0.3.3 (the kit refuses a mix); to move to a newer NeoC, change all of them together.
 name: CI
 on:
   push:
@@ -15,14 +15,14 @@ permissions:
   actions: read          # lets the workflow check its own ref against `neoc`
 jobs:
   ci:
-    # Pushes and manual runs on main: validate, then publish the README health dashboard to the `metrics` branch.
+    # Pushes and manual runs on main: validate, then collect and store the health metrics JSON.
     if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     permissions:
       actions: read   # the publisher reads this run's artifacts; lets the workflow check its own ref against `neoc`
-      contents: write   # push the `metrics` branch; this job only, never on a pull request
-    uses: flying-dice/neoc/.github/workflows/native-module-ci.yml@v0.3.2
+      contents: write   # store the collected health metrics JSON; this job only, never on a pull request
+    uses: flying-dice/neoc/.github/workflows/native-module-ci.yml@v0.3.3
     with:
-      neoc: 0.3.2
+      neoc: 0.3.3
       publish-metrics: true
 
   validate:
@@ -31,6 +31,6 @@ jobs:
     permissions:
       contents: read
       actions: read   # lets the workflow check its own ref against `neoc`
-    uses: flying-dice/neoc/.github/workflows/native-module-ci.yml@v0.3.2
+    uses: flying-dice/neoc/.github/workflows/native-module-ci.yml@v0.3.3
     with:
-      neoc: 0.3.2
+      neoc: 0.3.3

@@ -1,8 +1,8 @@
 # The module's release, all in NeoC's reusable workflow, against one NeoC release: for Linux x86-64 and arm64 and macOS
 # arm64 and x86-64 it builds the library, checks it with that release's neoc, packages
 # neoc-<name>-<version>-<target>.tar.gz (the library, types/<name>.d.luau, manifest.json) and its .sha256, specs each
-# unpacked archive, and on a tag v<version> (Cargo.toml's version) attaches them to the GitHub release.
-# A release is built against a NeoC release, never edge; ci.yml and Cargo.toml's pins name the same v0.3.2 (the kit
+# unpacked archive, and on a tag v<version> (Cargo.toml's version) ships them, with the metrics JSON, in the release.
+# A release is built against a NeoC release, never edge; ci.yml and Cargo.toml's pins name the same v0.3.3 (the kit
 # refuses a release built on a mix).
 name: Release
 on:
@@ -16,6 +16,6 @@ jobs:
     permissions:
       contents: write    # attach to the release (on a tag only, but the grant is checked on every run)
       actions: read      # lets the workflow check its own ref against `neoc`
-    uses: flying-dice/neoc/.github/workflows/native-module-release.yml@v0.3.2
+    uses: flying-dice/neoc/.github/workflows/native-module-release.yml@v0.3.3
     with:
-      neoc: 0.3.2
+      neoc: 0.3.3
