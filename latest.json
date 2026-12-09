@@ -1,14 +1,14 @@
 {
-    "attempt": 1, 
+    "attempt": 2, 
     "jobs": {
         "one NeoC version": "success", 
-        "kit (linux/arm64)": "failure", 
         "kit (linux/amd64)": "failure", 
+        "kit (linux/arm64)": "failure", 
         "spec (aarch64-apple-darwin)": "success", 
         "spec (x86_64-apple-darwin)": "success"
     }, 
-    "commit": "83a02c6c20672a5cdecf600c3437691b9bb50a2c", 
-    "run_number": 3, 
+    "commit": "83877bb3ed74cb9edc86da92d95267e7de8a5027", 
+    "run_number": 4, 
     "platforms": {
         "arm64": {
             "coverage": {
@@ -22,12 +22,12 @@
                 }
             }, 
             "timings": {
-                "turn_large": 13494.596000000001, 
-                "start_session": 43.569, 
-                "turn_small": 312.0165, 
-                "connect_initialize": 56.900499999999994
+                "turn_large": 17425.631, 
+                "turn_small": 417.94550000000004, 
+                "start_session": 54.0305, 
+                "connect_initialize": 86.4355
             }, 
-            "fingerprint": "5d1b5feedca15a51d9c247d262ad011e73e96a3a5dd62e681f857f94c0329387"
+            "fingerprint": "088fb397e956721c6ca3005dd528f52b9bef61ffb8942e7d732c11ce36de9675"
         }, 
         "amd64": {
             "coverage": {
@@ -41,16 +41,16 @@
                 }
             }, 
             "timings": {
-                "turn_large": 15362.2355, 
-                "start_session": 47.104499999999994, 
-                "turn_small": 359.719, 
-                "connect_initialize": 69.95849999999999
+                "turn_large": 13618.0195, 
+                "turn_small": 321.8815, 
+                "start_session": 42.849, 
+                "connect_initialize": 61.4055
             }, 
-            "fingerprint": "9ff9ef937dddf74e9be3388c1a94c7d35200a67281fa93a10d5d59422e234a0e"
+            "fingerprint": "4606b1e4a06248e0d28c2aacc6f0f96542799c0bc1d996bd05727a6ed996f4bb"
         }
     }, 
-    "run_id": 48281920546, 
+    "run_id": 48291627059, 
     "status": "failure", 
-    "runtime": "0.3.1", 
-    "date": "2026-12-09T10:31:01Z"
+    "runtime": "0.3.2", 
+    "date": "2026-12-09T11:27:53Z"
 }
