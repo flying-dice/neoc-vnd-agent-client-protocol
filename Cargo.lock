@@ -1126,7 +1126,7 @@ dependencies = [
 [[package]]
 name = "neoc-abi"
 version = "0.3.0"
-source = "git+https://github.com/flying-dice/neoc?tag=v0.3.1#728e9b22f6daee5bc7d31bb6bd11f04f42882e06"
+source = "git+https://github.com/flying-dice/neoc?tag=v0.3.2#60458dc40d7d7469210383cd7d318b45f1cd4f32"
 
 [[package]]
 name = "neoc-agent-client-protocol"
@@ -1147,7 +1147,7 @@ dependencies = [
 [[package]]
 name = "neoc-module"
 version = "0.3.0"
-source = "git+https://github.com/flying-dice/neoc?tag=v0.3.1#728e9b22f6daee5bc7d31bb6bd11f04f42882e06"
+source = "git+https://github.com/flying-dice/neoc?tag=v0.3.2#60458dc40d7d7469210383cd7d318b45f1cd4f32"
 dependencies = [
  "mlua",
  "mlua-ir",
@@ -1158,7 +1158,7 @@ dependencies = [
 [[package]]
 name = "neoc-module-spec"
 version = "0.3.0"
-source = "git+https://github.com/flying-dice/neoc?tag=v0.3.1#728e9b22f6daee5bc7d31bb6bd11f04f42882e06"
+source = "git+https://github.com/flying-dice/neoc?tag=v0.3.2#60458dc40d7d7469210383cd7d318b45f1cd4f32"
 dependencies = [
  "cucumber",
  "futures",

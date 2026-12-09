@@ -124,9 +124,9 @@ Nothing is unpacked unless both downloads succeed and `shasum` prints `OK`. Alia
 `.luaurc` (`{ "aliases": { "agent_client_protocol": "./native/agent_client_protocol" } }`), require it as
 `require("@agent_client_protocol")`, and grant it by its library name, in the project's `neoc.json`
 (`{ "allow": ["agent_client_protocol"] }`) or on the command line: `neoc run --allow agent_client_protocol main.luau`. The
-older bare-name lookup (`require("agent_client_protocol")` with `LUA_CPATH`) still works in v0.3.1 but is deprecated and
+older bare-name lookup (`require("agent_client_protocol")` with `LUA_CPATH`) still works in v0.3.2 but is deprecated and
 retired after it. Don't commit `native/`. Native modules aren't supported on Windows.
-[NeoC's native-modules guide for v0.3.1](https://github.com/flying-dice/neoc/blob/v0.3.1/_docs/native-modules/neoc.md) has
+[NeoC's native-modules guide for v0.3.2](https://github.com/flying-dice/neoc/blob/v0.3.2/_docs/native-modules/neoc.md) has
 the rest.
 
 **What the grant means.** A native library has the process's full power: a script that holds `agent_client_protocol` can do
@@ -165,7 +165,7 @@ Every check runs in the neoc module kit, the image of the NeoC version this modu
 root. It builds what it tests and writes reports to `bench/out/`:
 
 ```sh
-kit() { docker run --rm -v "$PWD:/work" -v neoc-kit-cache:/cache ghcr.io/flying-dice/neoc-module-kit:0.3.1 "$@"; }
+kit() { docker run --rm -v "$PWD:/work" -v neoc-kit-cache:/cache ghcr.io/flying-dice/neoc-module-kit:0.3.2 "$@"; }
 kit doctor --strict             # the pins and the DRY rules, as CI checks them; builds nothing
 kit spec                        # bench against the Lute reference, then every feature against the built library
 kit spec --coverage --no-bench  # feature coverage, through the features alone
@@ -192,9 +192,9 @@ to the `docker run` for `kit spec` and `kit bench` (CI provides it on Linux x86-
 
 ## NeoC version
 
-This module builds against NeoC v0.3.1, pinned in four places that the kit refuses to see differ: `neoc-module` and
-`neoc-module-spec` in `Cargo.toml` (`tag = "v0.3.1"`, locked in `Cargo.lock`), `ci.yml` (`native-module-ci.yml@v0.3.1` with
-`neoc: 0.3.1`), `release.yml` (`native-module-release.yml@v0.3.1` with `neoc: 0.3.1`) and the kit image (`:0.3.1`, above).
+This module builds against NeoC v0.3.2, pinned in four places that the kit refuses to see differ: `neoc-module` and
+`neoc-module-spec` in `Cargo.toml` (`tag = "v0.3.2"`, locked in `Cargo.lock`), `ci.yml` (`native-module-ci.yml@v0.3.2` with
+`neoc: 0.3.2`), `release.yml` (`native-module-release.yml@v0.3.2` with `neoc: 0.3.2`) and the kit image (`:0.3.2`, above).
 The Rust compiler is the kit's (1.100); there is no `rust-toolchain` file because the kit refuses one.
 
 ## Release
