@@ -1,5 +1,5 @@
 {
-    "attempt": 2, 
+    "attempt": 1, 
     "jobs": {
         "one NeoC version": "success", 
         "kit (linux/amd64)": "failure", 
@@ -7,8 +7,8 @@
         "spec (aarch64-apple-darwin)": "success", 
         "spec (x86_64-apple-darwin)": "success"
     }, 
-    "commit": "83877bb3ed74cb9edc86da92d95267e7de8a5027", 
-    "run_number": 4, 
+    "commit": "e5b1cfd3543175b3f1b6d3124bb248442a210b28", 
+    "run_number": 5, 
     "platforms": {
         "arm64": {
             "coverage": {
@@ -22,12 +22,12 @@
                 }
             }, 
             "timings": {
-                "turn_large": 17425.631, 
-                "turn_small": 417.94550000000004, 
-                "start_session": 54.0305, 
-                "connect_initialize": 86.4355
+                "turn_small": 424.62100000000004, 
+                "start_session": 54.135999999999996, 
+                "turn_large": 17559.110000000004, 
+                "connect_initialize": 92.1985
             }, 
-            "fingerprint": "088fb397e956721c6ca3005dd528f52b9bef61ffb8942e7d732c11ce36de9675"
+            "fingerprint": "41e90be168e4640dafd1105ff72fb591bbd5d6e161a6e539e83e0703d15861c3"
         }, 
         "amd64": {
             "coverage": {
@@ -41,16 +41,16 @@
                 }
             }, 
             "timings": {
-                "turn_large": 13618.0195, 
-                "turn_small": 321.8815, 
-                "start_session": 42.849, 
-                "connect_initialize": 61.4055
+                "turn_small": 322.26849999999996, 
+                "start_session": 42.163500000000006, 
+                "turn_large": 13647.2225, 
+                "connect_initialize": 61.50099999999999
             }, 
-            "fingerprint": "4606b1e4a06248e0d28c2aacc6f0f96542799c0bc1d996bd05727a6ed996f4bb"
+            "fingerprint": "86497a3cfcc431a6a7a5b320e1d36f95a7d9df48c4c53ef2bd895aaef106d8e7"
         }
     }, 
-    "run_id": 48291627059, 
+    "run_id": 48409482149, 
     "status": "failure", 
-    "runtime": "0.3.2", 
-    "date": "2026-12-09T11:27:53Z"
+    "runtime": "0.3.3", 
+    "date": "2026-12-09T21:28:15Z"
 }
