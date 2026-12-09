@@ -1,5 +1,7 @@
-//! The Agent Client Protocol, client side: `vnd:agent_client_protocol`, mirroring the official ACP SDK
-//! (`agent-client-protocol`, its protocol v1 client role).
+//! `require("@agent_client_protocol")`: the Agent Client Protocol, client side, as a native neoc module. It is the
+//! `vnd:agent_client_protocol` module of the linked runtime (the `_legacy` crate) on the same official ACP SDK
+//! (`agent-client-protocol`, its protocol v1 client role): the same builder, connection, session builder and session,
+//! the same tables for what the agent sends and the same typed errors.
 //!
 //! ACP (<https://agentclientprotocol.com>, version 1) is how a program in front of a coding agent talks to it: the
 //! program opens a session, sends a prompt, and the agent streams what it does (`session/update`), asks before it
@@ -8,15 +10,14 @@
 //! The module mirrors the SDK's names: `Client.v1()` is the SDK's builder for a v1 client, `Lines` its transport of
 //! one JSON-RPC message per line, the connection a `ConnectionTo` with `send_request` and `send_notification`,
 //! `build_session` and `load_session` the SDK's session builders, and a session an `ActiveSession` whose
-//! `read_update` gives each `SessionMessage` the agent sends for it, in order. The transport comes from `lib:websocket`
-//! (one message per text frame, as `acpd` serves `GET /acp`), or from the script's own `read` and `write` functions
-//! (`Lines.from_functions`: an agent on a container's or a program's standard streams): this module dials nothing.
+//! `read_update` gives each `SessionMessage` the agent sends for it, in order. The transport is the script's own
+//! `read` and `write` functions (`Lines.from_functions`: an agent on a container's or a program's standard streams, a
+//! socket the script owns): this module dials nothing.
 //!
 //! ```lua
-//! local acp = require("vnd:agent_client_protocol")
-//! local websocket = require("lib:websocket")
-//! local ws = assert(websocket.connect("ws://127.0.0.1:3000/acp"))
-//! local cx = assert(acp.Client.v1():name("my-client"):connect(acp.Lines.new(ws)))
+//! local acp = require("@agent_client_protocol")
+//! local lines = acp.Lines.from_functions({ read = read_from_agent, write = write_to_agent })
+//! local cx = assert(acp.Client.v1():name("my-client"):connect(lines))
 //! local init = assert(cx:send_request({ protocol_version = 1 }))
 //! local session = assert(cx:build_session("/home/me/project"):start_session())
 //! assert(session:send_prompt("hi"))
@@ -31,8 +32,26 @@
 //!     end
 //! end
 //! cx:close()
-//! ws:close()
 //! ```
+//!
+//! **What differs from the linked module** (and why), so a port is not mistaken for a copy:
+//!
+//! - **A call blocks.** A native module has no mlua `async`: `connect`, `send_request`, `start_session` and
+//!   `read_update` wait on the calling thread (and so do the script's `read`/`write` they call), and other coroutines
+//!   of the script do not run meanwhile. The linked module ran the connection on the engine's lifecycle in the
+//!   background; here the SDK's connection runs on a runtime this module owns and advances only inside a call, and the
+//!   script's functions are called on the calling thread, never on a worker (see `src/link.rs`). Nothing is read from
+//!   the agent between calls.
+//! - **`Lines.new(socket)` is gone, and a `lib:websocket` socket cannot take its place.** It took a `lib:websocket`
+//!   socket, which only the linked runtime has. That socket's `receive` and `send` yield, and `Lines.from_functions`
+//!   calls `read` and `write` as plain functions on the calling thread: a yield cannot cross that call, so a script
+//!   cannot wrap them in `read` and `write` under NeoC v0.3. `Lines.from_functions` carries only a transport whose
+//!   functions return without yielding (a container's or program's standard streams, a blocking socket).
+//! - **No timeout of its own.** `read` waits as long as the script's function does. To bound a wait, have `read` call
+//!   `cx:close()` when its deadline passes: what waits ends with a `closed` error. `close()` is the one call a transport
+//!   function may make on the connection; any other call from `read` or `write` is refused as `invalid_input`.
+//! - **A collected session cannot write.** When the last handle to a session goes, the permission requests that wait
+//!   are answered `cancelled` in the SDK as before, but the answer reaches the agent only with a later call.
 //!
 //! Where the module and the SDK differ, Luau is why. The SDK's `connect_with(transport, main_fn)` runs a closure with
 //! the connection; a script holds the connection as a value instead (`connect`), which closes with `close()` or when
@@ -49,22 +68,18 @@
 //! The client offers the agent nothing of its own: no file system, no terminal. Any request the agent makes other
 //! than `session/request_permission` is answered "method not found" (-32601), and a notification the module does not
 //! know is ignored. A failure is a typed `AcpError`.
+//!
+//! A native module has the process's full power, so it is granted by its library name (`--allow agent_client_protocol`).
+//! It opens no connection itself; the grant matters for what the script's own transport does.
 
 // What mlua-ir's macros imply, for the module below: a script's value is read before the call, so a function
-// takes it owned (`needless_pass_by_value`); a module is named after what it exposes (`module_inception`); and the
-// macro creates async functions itself, which the `host` runs as lifecycle leaves (`disallowed_methods`).
-#![allow(
-    clippy::needless_pass_by_value,
-    clippy::module_inception,
-    clippy::disallowed_methods,
-    clippy::must_use_candidate,
-    clippy::return_self_not_must_use
-)]
+// takes it owned (`needless_pass_by_value`); a module is named after what it exposes (`module_inception`).
+#![allow(clippy::needless_pass_by_value, clippy::module_inception)]
 
 mod link;
 
-use mlua_ir::ir::Ty;
 use mlua_ir::{Registry, Shape, Unknown};
+use neoc_module::{mlua, mlua_ir};
 use serde::de::{DeserializeOwned, Deserializer};
 use serde::{Deserialize, Serialize};
 
@@ -79,7 +94,7 @@ mlua_ir::unknown_reason!(
 pub struct Data(pub serde_json::Value);
 
 impl Shape for Data {
-    fn shape(reg: &mut Registry) -> Ty {
+    fn shape(reg: &mut Registry) -> mlua_ir::ir::Ty {
         Unknown::<AgentData>::shape(reg)
     }
 }
@@ -106,23 +121,25 @@ fn lenient_items<'de, D: Deserializer<'de>, T: DeserializeOwned>(d: D) -> Result
         serde_json::Value::Array(items) => items,
         _ => Vec::new(),
     };
-    Ok(items.into_iter().filter_map(|item| serde_json::from_value(item).ok()).collect())
+    Ok(items
+        .into_iter()
+        .filter_map(|item| serde_json::from_value(item).ok())
+        .collect())
 }
 
-#[mlua_ir::module("vnd:agent_client_protocol")]
-pub mod agent_client_protocol {
-    use std::sync::Arc;
+/// The Agent Client Protocol client for neoc, over the official ACP SDK.
+#[mlua_ir::module("agent_client_protocol")]
+pub mod api {
+    use std::cell::RefCell;
+    use std::rc::Rc;
 
-    use mlua::Lua;
-    use mlua_ir::ir::{Field, Ty, TypeBody};
-    use mlua_ir::{Callback, Definition, FromLuaArg, LuaError, Object, Registry, Shape, name_params};
-    use parking_lot::Mutex;
-    use serde::{Deserialize, Serialize};
-
-    use super::{Data, lenient, lenient_items, list};
+    use super::{Data, lenient, lenient_items, list, mlua, mlua_ir};
     use crate::link;
-    use neoc_vm_core::lifecycle::Life;
-    use neoc_vm_lib_websocket::websocket::WebSocket;
+    use mlua_ir::ir::{Ty, TypeBody};
+    use mlua_ir::{
+        Callback, Definition, FromLuaArg, LuaError, Object, Registry, Shape, name_params,
+    };
+    use serde::{Deserialize, Serialize};
 
     // -----------------------------------------------------------------------------------------------------------
     // What the agent says of itself
@@ -813,6 +830,11 @@ pub mod agent_client_protocol {
     #[mlua_ir::object]
     impl Client {
         /// The builder of a protocol v1 client connection.
+        ///
+        /// ```luau
+        /// local builder = agent_client_protocol.Client.v1():name("my-client")
+        /// assert(builder ~= nil)
+        /// ```
         pub fn v1() -> Builder {
             Builder { name: None }
         }
@@ -835,40 +857,52 @@ pub mod agent_client_protocol {
         /// Start the connection over `transport`: the Luau form of the SDK's `connect_with`. The connection runs
         /// until `close()`, until every handle to it is gone, until the agent hangs up, or until the script stops.
         /// Nothing is sent: the first request is `send_request(InitializeRequest)`.
-        pub async fn connect(&self, lua: Lua, transport: Lines) -> Result<ConnectionTo, AcpError> {
-            let lines = transport.lines.lock().take().ok_or_else(|| AcpError::InvalidInput {
+        pub fn connect(&self, transport: Lines) -> Result<ConnectionTo, AcpError> {
+            let (read, write) = transport.take().ok_or_else(|| AcpError::InvalidInput {
                 reason: "the transport was used already".to_owned(),
             })?;
             let name = self.name.clone().unwrap_or_else(|| "neoc".to_owned());
-            let link = link::Link::start(&Life::of(&lua), lines, name).ready().await?;
-            Ok(ConnectionTo { link: Arc::new(link) })
+            let link = link::Link::start(read, write, name)?;
+            Ok(ConnectionTo {
+                link: Rc::new(link),
+            })
         }
     }
+
+    /// The script's two functions, once: what a connection takes.
+    type Functions = Rc<RefCell<Option<(mlua::Function, mlua::Function)>>>;
 
     /// A transport of one JSON-RPC message per line: the SDK's `Lines`.
     #[derive(Clone, Object)]
     pub struct Lines {
-        lines: Arc<Mutex<Option<neoc_vm_lib_websocket::Lines>>>,
+        functions: Functions,
+    }
+
+    impl Lines {
+        /// The functions, once: a transport is used by one connection.
+        fn take(&self) -> Option<(mlua::Function, mlua::Function)> {
+            self.functions.borrow_mut().take()
+        }
     }
 
     #[mlua_ir::object]
     impl Lines {
-        /// The lines of a `lib:websocket` socket: one per text frame, as `acpd` serves `/acp`. The socket is the
-        /// transport's from then on: the script's `receive` on it gives `closed`, and `close` still closes it.
-        pub fn new(socket: WebSocket) -> Result<Lines, AcpError> {
-            let lines = socket.take_lines().ok_or_else(|| AcpError::InvalidInput {
-                reason: "the socket is being read, or a transport has it already".to_owned(),
-            })?;
-            Ok(Lines { lines: Arc::new(Mutex::new(Some(lines))) })
-        }
-
         /// The lines a script carries itself: `read()` gives the agent's next message (`nil` once its side closed)
         /// and `write(line)` sends one (an agent on a container's or a program's standard streams, say). Both may
-        /// wait, and each runs as a call of its own while the connection does; an error either raises ends the
-        /// connection. Closing the connection stops calling them: the script closes what they read and write.
-        pub fn from_functions(lua: &Lua, transport: LineTransport) -> Lines {
-            let lines = link::script_lines(lua, transport.read, transport.write);
-            Lines { lines: Arc::new(Mutex::new(Some(lines))) }
+        /// wait, and each is called on the calling thread, inside the call that needs it; an error either raises ends
+        /// the connection. Closing the connection stops calling them: the script closes what they read and write.
+        ///
+        /// ```luau
+        /// local lines = agent_client_protocol.Lines.from_functions({
+        ///     read = function(): string? return nil end,
+        ///     write = function(line: string) end,
+        /// })
+        /// assert(lines ~= nil)
+        /// ```
+        pub fn from_functions(transport: LineTransport) -> Lines {
+            Lines {
+                functions: Rc::new(RefCell::new(Some((transport.read, transport.write)))),
+            }
         }
     }
 
@@ -883,19 +917,12 @@ pub mod agent_client_protocol {
         fn shape(reg: &mut Registry) -> Ty {
             reg.named(
                 "LineTransport",
-                Some("vnd:agent_client_protocol"),
-                "neoc_vm_vnd_agent_client_protocol::agent_client_protocol::LineTransport",
+                Some("agent_client_protocol"),
+                "agent_client_protocol::api::LineTransport",
                 |reg| {
                     let read = Callback::<fn() -> Option<String>>::shape(reg);
                     let mut write = Callback::<fn(String)>::shape(reg);
                     name_params(&mut write, &["line"]);
-                    let field = |name: &str, doc: &str, ty: Ty| Field {
-                        name: name.to_owned(),
-                        doc: Some(doc.to_owned()),
-                        ty,
-                        default: None,
-                        readonly: false,
-                    };
                     Definition {
                         doc: Some(
                             "What `Lines.from_functions` carries messages with: two functions of the script's own, \
@@ -904,12 +931,12 @@ pub mod agent_client_protocol {
                         ),
                         body: TypeBody::Record {
                             fields: vec![
-                                field(
+                                link::field(
                                     "read",
                                     "The agent's next message, or `nil` once the agent's side has closed.",
                                     read,
                                 ),
-                                field("write", "Send one message to the agent.", write),
+                                link::field("write", "Send one message to the agent.", write),
                             ],
                         },
                     }
@@ -919,25 +946,42 @@ pub mod agent_client_protocol {
     }
 
     impl FromLuaArg for LineTransport {
-        fn from_lua_arg(value: mlua::Value, _: &Lua) -> Result<Self, String> {
+        fn from_lua_arg(value: mlua::Value, _: &mlua::Lua) -> Result<Self, String> {
             let mlua::Value::Table(table) = value else {
-                return Err(mlua_ir::expected("a table of `read` and `write` functions", &value));
+                return Err(mlua_ir::expected(
+                    "a table of `read` and `write` functions",
+                    &value,
+                ));
             };
             let (mut read, mut write) = (None, None);
             for pair in table.pairs::<mlua::Value, mlua::Value>() {
                 let (key, value) = pair.map_err(|e| e.to_string())?;
                 let name = match &key {
                     mlua::Value::String(name) => name.to_string_lossy(),
-                    other => return Err(format!("a {} key, expected `read` or `write`", other.type_name())),
+                    other => {
+                        return Err(format!(
+                            "a {} key, expected `read` or `write`",
+                            other.type_name()
+                        ));
+                    }
                 };
                 let slot = match name.as_str() {
                     "read" => &mut read,
                     "write" => &mut write,
-                    other => return Err(format!("unknown field `{other}`, expected `read` or `write`")),
+                    other => {
+                        return Err(format!(
+                            "unknown field `{other}`, expected `read` or `write`"
+                        ));
+                    }
                 };
                 match value {
                     mlua::Value::Function(function) => *slot = Some(function),
-                    other => return Err(format!("{name}: {}", mlua_ir::expected("a function", &other))),
+                    other => {
+                        return Err(format!(
+                            "{name}: {}",
+                            mlua_ir::expected("a function", &other)
+                        ));
+                    }
                 }
             }
             match (read, write) {
@@ -951,41 +995,52 @@ pub mod agent_client_protocol {
     /// A connection to an agent: the SDK's `ConnectionTo<Agent>`. Copies of the handle are the same connection.
     #[derive(Clone, Object)]
     pub struct ConnectionTo {
-        link: Arc<link::Link>,
+        link: Rc<link::Link>,
     }
 
     #[mlua_ir::object]
     impl ConnectionTo {
         /// Send `initialize` and wait for the agent's answer: its version, what it can do, its name. The client
         /// offers no file system and no terminal.
-        pub async fn send_request(&self, request: InitializeRequest) -> Result<InitializeResponse, AcpError> {
-            self.link.initialize(request).await
+        pub fn send_request(
+            &self,
+            request: InitializeRequest,
+        ) -> Result<InitializeResponse, AcpError> {
+            self.link.initialize(request)
         }
 
         /// Send `session/cancel`. The session's permission requests that wait are answered `cancelled` first, as
         /// ACP asks; the agent then answers the prompt with `stop_reason = "cancelled"` when it has stopped.
-        pub fn send_notification(&self, notification: CancelNotification) -> Result<bool, AcpError> {
+        pub fn send_notification(
+            &self,
+            notification: CancelNotification,
+        ) -> Result<bool, AcpError> {
             self.link.cancel(&notification.session_id).map(|()| true)
         }
 
         /// A new session (`session/new`) in `cwd`, an absolute path on the agent's machine.
         pub fn build_session(&self, cwd: String) -> SessionBuilder {
-            SessionBuilder { link: Arc::clone(&self.link), cwd, load: None, mcp_servers: Vec::new() }
+            SessionBuilder {
+                link: Rc::clone(&self.link),
+                cwd,
+                load: None,
+                mcp_servers: Vec::new(),
+            }
         }
 
         /// A session the agent had before (`session/load`), when its `agent_capabilities.load_session` says it
         /// can.
         pub fn load_session(&self, session_id: String, cwd: String) -> SessionBuilder {
             SessionBuilder {
-                link: Arc::clone(&self.link),
+                link: Rc::clone(&self.link),
                 cwd,
                 load: Some(session_id),
                 mcp_servers: Vec::new(),
             }
         }
 
-        /// Close the connection. Calls in flight end with a `closed` error. Closing again does nothing. The socket
-        /// closes when its own last handle goes, or with its `close()`.
+        /// Close the connection. A later call ends with a `closed` error. Closing again does nothing. It is the one
+        /// call a transport function may make on its own connection (to end a wait).
         pub fn close(&self) {
             self.link.close();
         }
@@ -994,7 +1049,7 @@ pub mod agent_client_protocol {
     /// A session being set up: the SDK's `SessionBuilder`.
     #[derive(Clone, Object)]
     pub struct SessionBuilder {
-        link: Arc<link::Link>,
+        link: Rc<link::Link>,
         cwd: String,
         load: Option<String>,
         mcp_servers: Vec<McpServer>,
@@ -1011,12 +1066,14 @@ pub mod agent_client_protocol {
 
         /// Send `session/new` (or `session/load`) and wait for the agent's answer: the session. What the agent sends
         /// for it from then on is read with `read_update`.
-        pub async fn start_session(&self) -> Result<ActiveSession, AcpError> {
+        pub fn start_session(&self) -> Result<ActiveSession, AcpError> {
             let session = match &self.load {
                 None => {
-                    let request =
-                        NewSessionRequest { cwd: self.cwd.clone(), mcp_servers: self.mcp_servers.clone() };
-                    link::Link::new_session(&self.link, &request).await?
+                    let request = NewSessionRequest {
+                        cwd: self.cwd.clone(),
+                        mcp_servers: self.mcp_servers.clone(),
+                    };
+                    link::Link::new_session(&self.link, &request)?
                 }
                 Some(session_id) => {
                     let request = LoadSessionRequest {
@@ -1024,10 +1081,12 @@ pub mod agent_client_protocol {
                         cwd: self.cwd.clone(),
                         mcp_servers: self.mcp_servers.clone(),
                     };
-                    link::Link::load_session(&self.link, &request).await?
+                    link::Link::load_session(&self.link, &request)?
                 }
             };
-            Ok(ActiveSession { session: Arc::new(session) })
+            Ok(ActiveSession {
+                session: Rc::new(session),
+            })
         }
     }
 
@@ -1036,7 +1095,7 @@ pub mod agent_client_protocol {
     /// one goes, the permission requests that wait are answered `cancelled`.
     #[derive(Clone, Object)]
     pub struct ActiveSession {
-        session: Arc<link::Session>,
+        session: Rc<link::Session>,
     }
 
     #[mlua_ir::object]
@@ -1056,7 +1115,9 @@ pub mod agent_client_protocol {
         /// Send `text` as a prompt (`session/prompt`). What the agent does is read with `read_update`, up to the
         /// `prompt_response` that ends the turn.
         pub fn send_prompt(&self, text: String) -> Result<bool, AcpError> {
-            self.session.send_prompt(vec![ContentBlock::Text { text }]).map(|()| true)
+            self.session
+                .send_prompt(vec![ContentBlock::Text { text }])
+                .map(|()| true)
         }
 
         /// Send a prompt made of content blocks. Content other than text and resource links needs the matching
@@ -1066,19 +1127,27 @@ pub mod agent_client_protocol {
         }
 
         /// The next message the agent sent for the session, in order: `(message, nil)`, or `(nil, err)` when the
-        /// agent answered a prompt with an error (the session goes on) or the connection closed.
-        pub async fn read_update(&self) -> Result<SessionMessage, AcpError> {
-            self.session.read_update().await
+        /// agent answered a prompt with an error (the session goes on) or the connection closed. It waits for the
+        /// agent, by calling the transport's `read`.
+        pub fn read_update(&self) -> Result<SessionMessage, AcpError> {
+            self.session.read_update()
         }
 
         /// Answer the permission request `id` (a `request_permission` message's `id`) with `outcome`: one of the
         /// options the agent offered, or `cancelled`. A request is answered once; an `id` that is not waiting is
         /// `invalid_input`.
-        pub fn respond_permission(&self, id: String, outcome: PermissionOutcome) -> Result<bool, AcpError> {
+        pub fn respond_permission(
+            &self,
+            id: String,
+            outcome: PermissionOutcome,
+        ) -> Result<bool, AcpError> {
             self.session.respond(&id, &outcome).map(|()| true)
         }
     }
 }
 
-#[cfg(test)]
+neoc_module::module!(agent_client_protocol, api);
+
+#[cfg(all(test, not(feature = "module")))]
+#[path = "lib_tests.rs"]
 mod tests;

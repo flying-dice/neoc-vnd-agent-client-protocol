@@ -1,0 +1,15 @@
+# The module kit's view of agent_client_protocol: benched under neoc against a minimal hand-written Luau client of the
+# same JSON-RPC calls, on Lute (bench.lute.luau). Both talk to the identical scripted agent of workloads.lua. Paths are
+# relative to this file.
+
+[module]
+name = "agent_client_protocol"   # the require and grant name
+path = ".."                      # its cargo project
+
+[bench]                 # bench.lua, 8 trials (the kit's defaults)
+max_ratio = 1.5         # fail: more than 50% slower than the reference
+warn_ratio = 1.1        # warn: more than 10% slower
+
+[[reference]]
+name = "luau-client-on-lute"
+kind = "lute"          # bench.lute.luau on the pinned Lute release (LUTE); it gates every operation

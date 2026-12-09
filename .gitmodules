@@ -1,0 +1,6 @@
+[submodule ".agents/skills/neoc-module-dev"]
+	path = .agents/skills/neoc-module-dev
+	url = https://github.com/flying-dice/neoc-module-dev-skill.git
+[submodule ".agents/skills/fd-build"]
+	path = .agents/skills/fd-build
+	url = https://github.com/flying-dice/fd-build-skill.git
