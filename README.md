@@ -9,11 +9,11 @@
   </picture>
 </a>
 
-The dashboard is read from the repository's dedicated `metrics` branch. Snapshots are published by the pinned reporter from
-CI artifacts; automatic publishing awaits [NeoC PR #127](https://github.com/flying-dice/neoc/pull/127), so until then the
-image may be empty or out of date. The CI badge above is live. Feature coverage measures source
-lines executed through the Gherkin `.feature` files against the instrumented module; unit coverage measures the same lines
-independently through the Rust unit tests; both are produced by the module kit in CI, and this README quotes no numbers.
+The dashboard is read from the repository's dedicated `metrics` branch. The shared native-module CI workflow updates it
+after each push or manual run on `main`; a measurement that CI could not collect is shown as unavailable. The CI badge
+above is live. Feature coverage measures source lines executed through the Gherkin `.feature` files against the
+instrumented module; unit coverage measures the same lines independently through the Rust unit tests; both are produced
+by the module kit in CI, and this README quotes no numbers.
 
 A native [NeoC](https://github.com/flying-dice/neoc) module for the [Agent Client Protocol](https://agentclientprotocol.com)
 (ACP, version 1), client side: a program in front of a coding agent opens a session, sends a prompt, and reads what the
@@ -124,9 +124,9 @@ Nothing is unpacked unless both downloads succeed and `shasum` prints `OK`. Alia
 `.luaurc` (`{ "aliases": { "agent_client_protocol": "./native/agent_client_protocol" } }`), require it as
 `require("@agent_client_protocol")`, and grant it by its library name, in the project's `neoc.json`
 (`{ "allow": ["agent_client_protocol"] }`) or on the command line: `neoc run --allow agent_client_protocol main.luau`. The
-older bare-name lookup (`require("agent_client_protocol")` with `LUA_CPATH`) still works in v0.3.0 but is deprecated and
+older bare-name lookup (`require("agent_client_protocol")` with `LUA_CPATH`) still works in v0.3.1 but is deprecated and
 retired after it. Don't commit `native/`. Native modules aren't supported on Windows.
-[NeoC's native-modules guide for v0.3.0](https://github.com/flying-dice/neoc/blob/v0.3.0/_docs/native-modules/neoc.md) has
+[NeoC's native-modules guide for v0.3.1](https://github.com/flying-dice/neoc/blob/v0.3.1/_docs/native-modules/neoc.md) has
 the rest.
 
 **What the grant means.** A native library has the process's full power: a script that holds `agent_client_protocol` can do
@@ -165,7 +165,7 @@ Every check runs in the neoc module kit, the image of the NeoC version this modu
 root. It builds what it tests and writes reports to `bench/out/`:
 
 ```sh
-kit() { docker run --rm -v "$PWD:/work" -v neoc-kit-cache:/cache ghcr.io/flying-dice/neoc-module-kit:0.3.0 "$@"; }
+kit() { docker run --rm -v "$PWD:/work" -v neoc-kit-cache:/cache ghcr.io/flying-dice/neoc-module-kit:0.3.1 "$@"; }
 kit doctor --strict             # the pins and the DRY rules, as CI checks them; builds nothing
 kit spec                        # bench against the Lute reference, then every feature against the built library
 kit spec --coverage --no-bench  # feature coverage, through the features alone
@@ -192,9 +192,9 @@ to the `docker run` for `kit spec` and `kit bench` (CI provides it on Linux x86-
 
 ## NeoC version
 
-This module builds against NeoC v0.3.0, pinned in four places that the kit refuses to see differ: `neoc-module` and
-`neoc-module-spec` in `Cargo.toml` (`tag = "v0.3.0"`, locked in `Cargo.lock`), `ci.yml` (`native-module-ci.yml@v0.3.0` with
-`neoc: 0.3.0`), `release.yml` (`native-module-release.yml@v0.3.0` with `neoc: 0.3.0`) and the kit image (`:0.3.0`, above).
+This module builds against NeoC v0.3.1, pinned in four places that the kit refuses to see differ: `neoc-module` and
+`neoc-module-spec` in `Cargo.toml` (`tag = "v0.3.1"`, locked in `Cargo.lock`), `ci.yml` (`native-module-ci.yml@v0.3.1` with
+`neoc: 0.3.1`), `release.yml` (`native-module-release.yml@v0.3.1` with `neoc: 0.3.1`) and the kit image (`:0.3.1`, above).
 The Rust compiler is the kit's (1.100); there is no `rust-toolchain` file because the kit refuses one.
 
 ## Release
