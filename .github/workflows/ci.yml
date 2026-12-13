@@ -15,15 +15,15 @@ permissions:
   actions: read          # lets the workflow check its own ref against `neoc`
 jobs:
   ci:
-    # Pushes and manual runs on main: validate, then collect and store the health metrics JSON.
+    # Pushes and manual runs on main: validate. Module health ships with each release as neoc-health-v1.json,
+    # which neoc-pkgs reads, so CI no longer writes a metrics branch.
     if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     permissions:
-      actions: read   # the publisher reads this run's artifacts; lets the workflow check its own ref against `neoc`
-      contents: write   # store the collected health metrics JSON; this job only, never on a pull request
+      actions: read   # lets the workflow check its own ref against `neoc`
+      contents: read
     uses: flying-dice/neoc/.github/workflows/native-module-ci.yml@v0.3.3
     with:
       neoc: 0.3.3
-      publish-metrics: true
 
   validate:
     # Pull requests and manual runs off main: the same validation, read-only (no publisher, no write token).
